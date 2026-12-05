@@ -1,6 +1,6 @@
 # Moon Sweepers Savegame Editor
 
-Save game editor for **Moon Sweepers** (DragDropGames, Unity IL2CPP, Steam app 5335510). Edits money, tools, the upgrade tree and storage contents, and writes the save so the game accepts it. One self-contained exe with a dark theme, English and German UI.
+Save game editor for **Moon Sweepers** (DragDropGames, Unity IL2CPP, Steam app 5335510). Edits money, tools, the upgrade tree, vehicle upgrades and storage contents, removes vehicles and placed objects, and writes the save so the game accepts it. One self-contained exe with a dark theme, English and German UI.
 
 Unofficial fan tool, not affiliated with DragDropGames.
 
@@ -11,12 +11,12 @@ Unofficial fan tool, not affiliated with DragDropGames.
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 > [!TIP]
-> **✔ Update 2.1.0: modded saves & Mars Sweepers**
-> "Player data … not found" with modded saves? Fixed in [2.1.0](../../releases/tag/v2.1.0), together with other save loading errors.
-> Tested in game with Mars Sweepers, Belt Overdrive and Titan Broom, see [Mods](#mods).
+> **✔ Update 2.2.0: vehicles & world**
+> New **Vehicles** tab with the 7 upgrades of every vehicle you own, and a **World** tab to remove placed objects (J.O.O.N.A.S., robot vacuums, packagers) and vehicles. See [2.2.0](../../releases/tag/v2.2.0).
+> Checked against the game update of 2 December 2026 (Steam build 27085255): the save format did not change.
 
 > [!NOTE]
-> **🐧 Linux players: does 2.1.0 work for you?**
+> **🐧 Linux players: does 2.2.0 work for you?**
 > I can't test Linux myself. Please fill in the short [Linux test report](../../issues/new?template=linux-test-report.yml), **also when everything works**. Then I can mark it as tested in the [Linux](#linux) section. Thanks!
 
 ![Money tab](docs/money.png)
@@ -28,7 +28,9 @@ Unofficial fan tool, not affiliated with DragDropGames.
 | **Money** | Team balance with quick buttons, other accounts, pending kilograms, lifetime "earned" statistics |
 | **Tools** | Own any tool (unlock all), tool levels 1–3, equipped tool, the 6 hotbar slots and the active slot; tools added by mods are shown too |
 | **Upgrade tree** | All 22 nodes (cleaning, economy, gear, suit, logistics), one by one or all at once; nodes added by mods are shown too |
-| **Storage & robots** | Contents of the silo, garage storage, robots, robot docks and dust catchers; filter, fill, empty |
+| **Vehicles** | Upgrade levels of every owned vehicle (Tuned Motors, Big Hopper, Turbo Kit, Cruise Control, Suction Control, Quick Release, Floodlights), all to max, remove a vehicle |
+| **World** | Everything placed in the world with type and position; remove J.O.O.N.A.S., robot vacuums Mk I/II and packagers together with their storage |
+| **Storage & robots** | Contents of the silo, vehicle hoppers, robots, robot docks and dust catchers; filter, fill, empty |
 | **Backups** | Automatic backup before every save, manual backup, restore any backup |
 | **Advanced** | Export the decompressed save as `.bin` (hex editing) and import it again |
 
@@ -75,7 +77,8 @@ Before every save the editor copies the slot to `%USERPROFILE%\AppData\LocalLow\
 Notes:
 
 - Tool levels go up to 3. The game defines the maximum level of each upgrade-tree node; the editor allows 0–10 and the game may cap higher values itself.
-- Vehicles are not editable yet.
+- Vehicles are bought in the game; the editor only changes their upgrade levels or removes them (no refund).
+- Other placed objects (solar panels, presses, pressure chambers, capsule catchers, garages) are listed in the World tab but locked, because they have more save data that is not fully known yet.
 - `slot.json` is only the main-menu preview. The editor updates its `dollars`; play time there is overwritten by the game.
 
 ## Antivirus deleted or blocked the exe
@@ -123,10 +126,11 @@ A separate Linux build, made on request of a user. The automatic backups work th
 
 | Version | Linux status |
 |---------|--------------|
-| 2.1.0 | ☐ **not tested yet**: same code as the tested Windows build and the automated Linux UI test passes, but nobody has tried it on a real Linux system |
+| 2.2.0 | ☐ **not tested yet**: same code as the tested Windows build and the automated Linux UI test passes, but nobody has tried it on a real Linux system |
+| 2.1.0 | ☐ not tested yet |
 | 2.0.1 | ☑ works, reported by Linux players on Steam |
 
-**Please report back.** If you use the editor on Linux (or a Steam Deck), [fill in the short Linux test report](../../issues/new?template=linux-test-report.yml), also when everything works. Once a report confirms 2.1.0, the box above gets ticked.
+**Please report back.** If you use the editor on Linux (or a Steam Deck), [fill in the short Linux test report](../../issues/new?template=linux-test-report.yml), also when everything works. Once a report confirms 2.2.0, the box above gets ticked.
 
 1. Download `MoonSweeperEditor-linux-x64.tar.gz` from the [latest release](../../releases/latest).
 2. Close the game, then:
@@ -157,7 +161,7 @@ stats        bool 1, double earned, int32 n × (string player, double), double e
 wallet       int32 n × (string owner, decimal dollars, decimal pendingKilograms)
 inventories  int32 n × (string owner, int32, int32 m × (string tool, int32))
 piles        int32 nextId, int32 n × (int32, string, 57 bytes)
-buildings    int32 nextId, int32 n × (int32, string, 32 bytes)
+buildings    int32 nextId, int32 n × (int32 id, string owner, 3 × float pos, float yaw, 12 bytes, int32 kind)
 hotbars      int32 n × (string owner, int32 selected, int32 m × string tool)
 canisters    int32 n × (string key, double amount, double capacity)
 conveyors    int32 nextId, int32 n × (int32, string, 48 bytes, byte k, k × 24 bytes, byte)
@@ -167,7 +171,22 @@ tool levels  int32 n × (string owner, string equipped, int32 m × (string tool,
 tree         int32 n × (string owner, int32 m × (string node, int32 level))
 ```
 
-Tool and node ids are short ASCII names: the game uses e.g. `nailbrush` or `logi.transfer`, mods add their own such as `titan_broom` or `mod.belt.speed`. Everything before and after the block (terrain, robots, scores, landmarks) is kept unchanged. Offsets move between saves, so the block is located through the `team` wallet entry, and a match only counts if it re-serializes byte for byte ([Core/SessionData.cs](src/MoonSweeperEditor/Core/SessionData.cs)). The ids of tools and upgrade nodes come from the string literals in `global-metadata.dat` ([Core/GameData.cs](src/MoonSweeperEditor/Core/GameData.cs)).
+Further behind the block (found by its exact layout) is the vehicle list:
+
+```
+vehicles     int32 n × (int32 garage, byte kind, string owner, string ownerName, byte, string driver,
+                        3 × float position, 4 × float rotation, double odometer, byte m, m × byte level)
+             kind 0 push sweeper, 1 ride-on sweeper, 4 crew transport, 20 lunar sweeper, 21 mega vacuum rover
+             levels in this order (max): motor 3, hopper 3, turbo 2, cruise 1, suction 3, unload 2, lights 2
+```
+
+Building kinds are constants from the game code, e.g. 10 packager, 91/92 robot vacuum Mk I/II, 93–95 solar post/twin/tracker, 96 pressure chamber, 97 stone press, 98 garage, 99 J.O.O.N.A.S., 100 capsule catcher. A robot home (91, 92, 99) also owns the canisters `robot/<id>` and `robotdock/<id>` and an entry in `robot_poses.moon` next to `session.moon`:
+
+```
+"RPOS" | int32 1 | int32 n × (int32 id, 6 × float)
+```
+
+Tool and node ids are short ASCII names: the game uses e.g. `nailbrush` or `logi.transfer`, mods add their own such as `titan_broom` or `mod.belt.speed`. Everything before and after the block (terrain, robots, scores, landmarks) is kept unchanged, except for the vehicle levels and removed vehicles. Offsets move between saves, so the block is located through the `team` wallet entry, and a match only counts if it re-serializes byte for byte ([Core/SessionData.cs](src/MoonSweeperEditor/Core/SessionData.cs)). The ids of tools and upgrade nodes come from the string literals in `global-metadata.dat` ([Core/GameData.cs](src/MoonSweeperEditor/Core/GameData.cs)).
 
 ## Build
 

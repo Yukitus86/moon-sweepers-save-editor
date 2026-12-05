@@ -31,6 +31,8 @@ public partial class MainWindow : Window
     readonly ObservableCollection<NodeRow> nodeRows = [];
     readonly ObservableCollection<CanisterRow> canisterRows = [];
     readonly ObservableCollection<HotbarSlotRow> hotbarRows = [];
+    readonly ObservableCollection<VehicleRow> vehicleRows = [];
+    readonly ObservableCollection<ObjectRow> objectRows = [];
 
     SaveSlot? current;
     bool loading, dirty, gameRunning, gameChecked, closeConfirmed;
@@ -62,6 +64,7 @@ public partial class MainWindow : Window
         ToolItems.ItemsSource = toolRows;
         NodeItems.ItemsSource = nodeRows;
         HotbarItems.ItemsSource = hotbarRows;
+        VehicleItems.ItemsSource = vehicleRows;
         TreeAllLevel.ItemsSource = Enumerable.Range(0, GameData.MaxTreeLevel + 1).ToList();
         TreeAllLevel.SelectedItem = 5;
 
@@ -69,6 +72,7 @@ public partial class MainWindow : Window
         {
             MarkDirty();
             UpdateCanisterSummary();
+            UpdateObjectSummary();
         };
         Opened += (_, _) =>
         {
@@ -127,6 +131,9 @@ public partial class MainWindow : Window
             int filter = CanisterFilter.SelectedIndex;
             CanisterFilter.ItemsSource = (CanisterFilter.ItemsSource as IEnumerable<KindChoice>)?.Select(k => new KindChoice(k.KindKey)).ToList();
             CanisterFilter.SelectedIndex = filter;
+            int objectFilter = ObjectFilter.SelectedIndex;
+            ObjectFilter.ItemsSource = (ObjectFilter.ItemsSource as IEnumerable<ObjectKindChoice>)?.Select(k => new ObjectKindChoice(k.Kind)).ToList();
+            ObjectFilter.SelectedIndex = objectFilter;
 
             if (SelectedSlotBox.ItemsSource is not null)
             {
@@ -136,9 +143,9 @@ public partial class MainWindow : Window
             }
 
             // Rebuilding the item containers re-creates their bindings with the new culture and texts.
-            foreach (var rows in new IEnumerable<Row>[] { walletRows, statRows, toolRows, nodeRows, canisterRows, hotbarRows })
+            foreach (var rows in new IEnumerable<Row>[] { walletRows, statRows, toolRows, nodeRows, canisterRows, hotbarRows, vehicleRows, vehicleRows.SelectMany(v => v.Upgrades), objectRows })
                 foreach (var row in rows) row.RaiseAll();
-            foreach (var items in new ItemsControl[] { WalletItems, StatItems, ToolItems, NodeItems, HotbarItems, CanisterItems, SlotList })
+            foreach (var items in new ItemsControl[] { WalletItems, StatItems, ToolItems, NodeItems, HotbarItems, VehicleItems, CanisterItems, ObjectItems, SlotList })
             {
                 var selected = (items as SelectingItemsControl)?.SelectedItem;
                 IEnumerable? source = items.ItemsSource;
@@ -151,6 +158,7 @@ public partial class MainWindow : Window
             if (current?.Data is { } data) InfoBox.Text = BuildInfo(current, data);
             RefreshBackups();
             UpdateCanisterSummary();
+            UpdateObjectSummary();
             ApplyLanguageVisuals();
             if (current is not null)
                 SetStatus(dirty ? Text.Of("Unsaved") : Text.Of("SlotLoaded", current.Title), dirty ? StatusKind.Warn : StatusKind.Neutral);
@@ -242,8 +250,9 @@ public partial class MainWindow : Window
         {
             current = slot;
             walletRows.Clear(); statRows.Clear(); toolRows.Clear(); nodeRows.Clear();
-            canisterRows.Clear(); hotbarRows.Clear(); ToolChoices.Clear();
+            canisterRows.Clear(); hotbarRows.Clear(); vehicleRows.Clear(); objectRows.Clear(); ToolChoices.Clear();
             CanisterItems.ItemsSource = null;
+            ObjectItems.ItemsSource = null;
             balanceShown = BalanceBox.Text = ""; BalanceError.Text = ""; InfoBox.Text = "";
             BackupList.ItemsSource = null;
             dirty = false;
@@ -262,6 +271,8 @@ public partial class MainWindow : Window
             FillMoney(data);
             FillTools(data);
             FillTree(data);
+            FillVehicles(data);
+            FillObjects(data);
             FillCanisters(data);
             InfoBox.Text = BuildInfo(slot, data);
 
@@ -344,6 +355,25 @@ public partial class MainWindow : Window
         }
     }
 
+    void FillVehicles(SessionData data)
+    {
+        foreach (var v in data.Vehicles) vehicleRows.Add(new VehicleRow(v));
+        VehiclesNone.IsVisible = vehicleRows.Count == 0;
+        VehiclesMaxAllButton.IsEnabled = vehicleRows.Count > 0;
+    }
+
+    void FillObjects(SessionData data)
+    {
+        // Removable kinds first, then by kind; within a kind in save order.
+        foreach (var row in data.Objects.Select(o => new ObjectRow(o)).OrderBy(r => !r.CanDelete).ThenBy(r => r.Kind))
+            objectRows.Add(row);
+        var kinds = new List<ObjectKindChoice> { new(null) };
+        kinds.AddRange(objectRows.Select(r => r.Kind).Distinct().Order().Select(k => new ObjectKindChoice(k)));
+        ObjectFilter.ItemsSource = kinds;
+        ObjectFilter.SelectedIndex = 0;
+        ApplyObjectFilter();
+    }
+
     void FillCanisters(SessionData data)
     {
         foreach (var c in data.Canisters) canisterRows.Add(new CanisterRow(c));
@@ -371,6 +401,9 @@ public partial class MainWindow : Window
         Line("InfoConveyors", data.ConveyorCount.ToString("N0", Culture));
         Line("InfoStorage", data.Canisters.Count.ToString("N0", Culture));
         Line("InfoNodes", data.Trees.Sum(t => t.Nodes.Count));
+        Line("InfoVehicles", data.Vehicles.Count);
+        Line("InfoObjects", string.Join(", ", data.Objects.GroupBy(o => o.Kind).OrderBy(g => g.Key)
+            .Select(g => $"{g.Count()} × {GameData.FindObjectKind(g.Key)?.Name ?? Text.Of("ObjectUnknown", g.Key)}")));
         return sb.ToString();
     }
 
@@ -500,6 +533,55 @@ public partial class MainWindow : Window
             foreach (var r in nodeRows.Where(IsGameNode)) r.Level = level;
     }
 
+    // ---------------------------------------------------------------- vehicles
+
+    void VehicleStep_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: VehicleUpgradeRow row, Tag: string tag }) row.Level += int.Parse(tag, CultureInfo.InvariantCulture);
+    }
+
+    void VehicleMax_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: VehicleRow row }) row.MaxAll();
+    }
+
+    void VehiclesMaxAll_Click(object? sender, RoutedEventArgs e)
+    {
+        foreach (var row in vehicleRows) row.MaxAll();
+    }
+
+    // ---------------------------------------------------------------- world objects
+
+    IEnumerable<ObjectRow> FilteredObjects
+    {
+        get
+        {
+            int? kind = (ObjectFilter.SelectedItem as ObjectKindChoice)?.Kind;
+            return kind is not { } k ? objectRows : objectRows.Where(r => r.Kind == k);
+        }
+    }
+
+    void ObjectFilter_SelectionChanged(object? sender, SelectionChangedEventArgs e) => ApplyObjectFilter();
+
+    void ApplyObjectFilter()
+    {
+        ObjectItems.ItemsSource = FilteredObjects.ToList();
+        UpdateObjectSummary();
+    }
+
+    void ObjectBulk_Click(object? sender, RoutedEventArgs e)
+    {
+        bool mark = (string)((Button)sender!).Tag! == "mark";
+        foreach (var r in (mark ? FilteredObjects : objectRows).ToList()) r.Delete = mark;
+        UpdateObjectSummary();
+    }
+
+    void UpdateObjectSummary()
+    {
+        if (ObjectSummary is null) return;
+        ObjectSummary.Text = Text.Of("ObjectSummary", FilteredObjects.Count(), objectRows.Count(r => r.Delete));
+    }
+
     // ---------------------------------------------------------------- canisters
 
     IEnumerable<CanisterRow> FilteredCanisters
@@ -557,6 +639,13 @@ public partial class MainWindow : Window
             await Dialog.Info(this, Text.Of("BalancePrefix", error ?? ""), Text.Of("InvalidInput"));
             return;
         }
+
+        var removals = vehicleRows.Where(v => v.Delete).Select(v => v.Name)
+            .Concat(objectRows.Where(o => o.Delete).GroupBy(o => o.Name).Select(g => $"{g.Count()} × {g.Key}"))
+            .ToList();
+        if (removals.Count > 0 && !await Dialog.Ask(this, Text.Of("ConfirmRemove", string.Join("\n", removals.Select(r => "• " + r))),
+                Text.Of("ConfirmRemoveTitle")))
+            return;
 
         try
         {
@@ -653,6 +742,21 @@ public partial class MainWindow : Window
                 }
                 else if (row.Level > 0) tree.Nodes.Add(new TreeNode { Id = row.Id, Level = row.Level });
             }
+
+        // Vehicle upgrades and removal (rows were created in file order)
+        for (int i = 0; i < d.Vehicles.Count && i < vehicleRows.Count; i++)
+        {
+            var v = d.Vehicles[i];
+            if (v.Kind != vehicleRows[i].Kind) continue;
+            var ups = vehicleRows[i].Upgrades;
+            for (int k = 0; k < v.Levels.Length && k < ups.Count; k++)
+                if (ups[k].LevelChanged) v.Levels[k] = (byte)ups[k].Level;
+            v.Delete = vehicleRows[i].Delete;
+        }
+
+        // World objects marked for removal
+        var remove = objectRows.Where(r => r.Delete).Select(r => r.Id).ToHashSet();
+        foreach (var o in d.Objects) o.Delete = remove.Contains(o.Id) && GameData.FindObjectKind(o.Kind)?.CanDelete == true;
 
         // Canisters (rows were created in file order)
         for (int i = 0; i < d.Canisters.Count && i < canisterRows.Count; i++)

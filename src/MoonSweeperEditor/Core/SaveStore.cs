@@ -21,7 +21,9 @@ public sealed class SaveStore(string root)
     // The Mars Sweepers mod keeps its own production state next to the session and links it to the session's
     // SHA256 ("NativeHash"); both are backed up and restored together.
     static readonly string[] MarsProductionFiles = ["mars-production.json", "mars-production.json.bak"];
-    static readonly string[] SessionFiles = ["session.moon", "session.moon.bak", .. MarsProductionFiles];
+    // Robot positions (J.O.O.N.A.S. and other robots) are kept by the game in their own file next to the session.
+    const string RobotPosesFile = "robot_poses.moon";
+    static readonly string[] SessionFiles = ["session.moon", "session.moon.bak", RobotPosesFile, .. MarsProductionFiles];
 
     public IReadOnlyList<SaveSlot> LoadSlots() => [.. LoadSlots(SessionsDir, false), .. LoadSlots(MarsSessionsDir, true)];
 
@@ -59,10 +61,11 @@ public sealed class SaveStore(string root)
     }
 
     /// <summary>Writes the edited session. Returns the backup folder.</summary>
-    public string Save(SaveSlot slot, SessionData data) => WriteRaw(slot, data.Build(), data.Raw);
+    public string Save(SaveSlot slot, SessionData data) => WriteRaw(slot, data.Build(), data.Raw, data.DeletedObjectIds);
 
-    /// <summary>Writes decompressed session data (from the editor or an imported .bin).</summary>
-    public string WriteRaw(SaveSlot slot, byte[] newRaw, byte[]? expectedOnDisk)
+    /// <summary>Writes decompressed session data (from the editor or an imported .bin).
+    /// deletedObjects: ids of removed world objects, whose robot positions are removed as well.</summary>
+    public string WriteRaw(SaveSlot slot, byte[] newRaw, byte[]? expectedOnDisk, IReadOnlyCollection<int>? deletedObjects = null)
     {
         if (IsGameRunning())
             throw new InvalidOperationException(Loc.T("ErrGameRunning"));
@@ -86,6 +89,8 @@ public sealed class SaveStore(string root)
         byte[] onDisk;
         try
         {
+            if (deletedObjects is { Count: > 0 })
+                RemoveRobotPoses(Path.Combine(Path.GetDirectoryName(slot.SessionPath)!, RobotPosesFile), deletedObjects);
             RelinkMarsProduction(Path.GetDirectoryName(slot.SessionPath)!, MoonContainer.Hash(oldRaw), MoonContainer.Hash(newRaw));
             onDisk = MoonContainer.ReadRaw(slot.SessionPath);
         }
@@ -160,6 +165,40 @@ public sealed class SaveStore(string root)
             string updated = link.Replace(text, m => m.Groups[1].Value + newHash + "\"");
             SaveSlot.AtomicWrite(path, new System.Text.UTF8Encoding(false).GetBytes(updated));
         }
+    }
+
+    /// <summary>
+    /// robot_poses.moon: "RPOS", int32 version 1, int32 n × (int32 object id, 3 × float position, 3 × float rotation).
+    /// Entries of removed objects are dropped; a file in any other layout is left alone.
+    /// </summary>
+    public static byte[]? WithoutRobotPoses(byte[] file, IReadOnlyCollection<int> ids)
+    {
+        const int Header = 12, Entry = 28;
+        if (file.Length < Header || !file.AsSpan(0, 4).SequenceEqual("RPOS"u8)) return null;
+        if (System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(4)) != 1) return null;
+        int n = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(8));
+        if (n < 0 || file.Length != Header + n * Entry) return null;
+        using var ms = new MemoryStream();
+        ms.Write(file, 0, Header);
+        int kept = 0;
+        for (int k = 0; k < n; k++)
+        {
+            int at = Header + k * Entry;
+            if (ids.Contains(System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(at)))) continue;
+            ms.Write(file, at, Entry);
+            kept++;
+        }
+        if (kept == n) return null;
+        byte[] result = ms.ToArray();
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(8), kept);
+        return result;
+    }
+
+    static void RemoveRobotPoses(string path, IReadOnlyCollection<int> ids)
+    {
+        if (!File.Exists(path)) return;
+        if (WithoutRobotPoses(File.ReadAllBytes(path), ids) is { } updated)
+            SaveSlot.AtomicWrite(path, updated);
     }
 
     static void CopyIfExists(string from, string to)

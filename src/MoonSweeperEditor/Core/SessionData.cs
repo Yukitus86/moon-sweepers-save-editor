@@ -76,6 +76,58 @@ public sealed class UpgradeTree
 }
 
 /// <summary>
+/// A vehicle bought at a garage. Only the upgrade levels are editable; they are patched in place, so the
+/// rest of the record (position, odometer, driver) stays byte for byte.
+/// </summary>
+public sealed class OwnedVehicle
+{
+    public int Garage { get; init; }
+    /// <summary>Vehicle type, see <see cref="GameData.VehicleKinds"/>.</summary>
+    public int Kind { get; init; }
+    public required string Owner { get; init; }
+    public required string OwnerName { get; init; }
+    public double Odometer { get; init; }
+    /// <summary>One level per upgrade, in the order of <see cref="GameData.VehicleUpgrades"/>.</summary>
+    public required byte[] Levels { get; init; }
+    /// <summary>Position of the first level byte in <see cref="SessionData.Raw"/>.</summary>
+    public int LevelsOffset { get; init; }
+    /// <summary>Start and length of the whole record in <see cref="SessionData.Raw"/>.</summary>
+    public int RecordOffset { get; init; }
+    public int RecordLength { get; init; }
+    /// <summary>Remove the vehicle (and its hopper contents) when the save is built.</summary>
+    public bool Delete { get; set; }
+    /// <summary>Canister key of the vehicle's hopper.</summary>
+    public string HopperKey => $"garage/{Garage}/{Kind}/{Owner}";
+}
+
+/// <summary>
+/// An object placed in the world (machine, solar panel, robot home, ...):
+///   int32 id, string owner, float x, float y, float z, float yaw, 12 bytes, int32 kind
+/// Kept byte for byte; only removed when <see cref="Delete"/> is set.
+/// </summary>
+public sealed class PlacedObject
+{
+    public int Id { get; init; }
+    public required string Owner { get; init; }
+    public float X { get; init; }
+    public float Y { get; init; }
+    public float Z { get; init; }
+    /// <summary>Structure kind, see <see cref="GameData.ObjectKinds"/>.</summary>
+    public int Kind { get; init; }
+    /// <summary>The whole record as stored in the save.</summary>
+    public required byte[] Record { get; init; }
+    public bool Delete { get; set; }
+
+    /// <summary>True if the canister belongs to this object ("robot/&lt;id&gt;", "robotdock/&lt;id&gt;", ...).</summary>
+    public bool OwnsCanister(string key)
+    {
+        int slash = key.IndexOf('/');
+        return slash > 0 && key.AsSpan(slash + 1).SequenceEqual(Id.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            && key.AsSpan(0, slash).IndexOfAnyExceptInRange('a', 'z') < 0;
+    }
+}
+
+/// <summary>
 /// The player-state block of the decompressed session data. Everything before it (terrain, regions)
 /// and after it (robots, scores, landmarks) is kept byte for byte.
 ///
@@ -83,7 +135,7 @@ public sealed class UpgradeTree
 ///   wallet        int32 n × (string owner, decimal dollars, decimal pendingKilograms)
 ///   inventories   int32 n × (string owner, int32, int32 m × (string tool, int32))
 ///   piles         int32 nextId, int32 n × (int32, string, 57 bytes)
-///   buildings     int32 nextId, int32 n × (int32, string, 32 bytes)
+///   buildings     int32 nextId, int32 n × (int32 id, string owner, 7 × float, int32 kind), see PlacedObject
 ///   hotbars       int32 n × (string owner, int32 selected, int32 m × string tool)
 ///   canisters     int32 n × (string key, double amount, double capacity)
 ///   conveyors     int32 nextId, int32 n × (int32, string, 48 bytes, byte k, k × 24 bytes, byte)
@@ -117,12 +169,21 @@ public sealed class SessionData
     public List<Canister> Canisters { get; } = [];
     public List<ToolLevelSet> ToolLevels { get; } = [];
     public List<UpgradeTree> Trees { get; } = [];
+    /// <summary>Owned vehicles (empty if the save has none or the list was not recognised).</summary>
+    public List<OwnedVehicle> Vehicles { get; } = [];
+    /// <summary>Objects placed in the world, in save order.</summary>
+    public List<PlacedObject> Objects { get; } = [];
 
     public int PileCount { get; private set; }
-    public int BuildingCount { get; private set; }
+    public int BuildingCount => Objects.Count;
     public int ConveyorCount { get; private set; }
 
-    byte[] piles = [], buildings = [], conveyors = [], rotations = [];
+    /// <summary>Ids of the objects that are removed when the save is built (for side files like robot_poses.moon).</summary>
+    public IReadOnlyList<int> DeletedObjectIds => [.. Objects.Where(o => o.Delete).Select(o => o.Id)];
+
+    byte[] piles = [], conveyors = [], rotations = [];
+    int nextObjectId;
+    int vehicleListOffset = -1;
     bool legacyConveyors;
 
     // Since the game update of 2026-11-16 each conveyor ends with a byte count k, k extra 24-byte points
@@ -193,6 +254,7 @@ public sealed class SessionData
             byte[] again = data.SerializeBlock();
             if (!again.AsSpan().SequenceEqual(raw.AsSpan(start, data.End - start))) return null;
             data.ReadStats();
+            data.ReadVehicles();
             return data;
         }
         catch (Exception e) when (e is FormatException or ArgumentException or IndexOutOfRangeException or EndOfStreamException or DecoderFallbackException or OverflowException)
@@ -227,11 +289,18 @@ public sealed class SessionData
         piles = r.Slice(s);
 
         r.Section = "buildings";
-        s = r.Pos;
-        r.I32();
-        BuildingCount = r.Count(10_000_000);
-        for (int k = 0; k < BuildingCount; k++) { r.I32(); r.Text(); r.Skip(32); }
-        buildings = r.Slice(s);
+        nextObjectId = r.I32();
+        n = r.Count(10_000_000);
+        for (int k = 0; k < n; k++)
+        {
+            s = r.Pos;
+            int id = r.I32();
+            string owner = r.Text();
+            float x = r.F32(), y = r.F32(), z = r.F32();
+            r.Skip(16);
+            int kind = r.I32();
+            Objects.Add(new PlacedObject { Id = id, Owner = owner, X = x, Y = y, Z = z, Kind = kind, Record = r.Slice(s) });
+        }
 
         r.Section = "hotbars";
         n = r.Count(64);
@@ -335,6 +404,80 @@ public sealed class SessionData
         static bool Finite(double v) => double.IsFinite(v) && v >= 0;
     }
 
+    // Owned vehicles, somewhere after the block (game versions with per-vehicle upgrades):
+    //   int32 n × (int32 garage, byte kind, string owner, string ownerName, byte, string driver,
+    //              3 × float position, 4 × float rotation, double odometer, byte m, m × byte level)
+    // The list is found by scanning the rest of the data for a run that matches this layout exactly;
+    // if there is not exactly one, vehicles are left alone.
+    const int MaxVehicles = 64, MaxVehicleUpgrades = 16, MaxVehicleLevel = 20;
+
+    void ReadVehicles()
+    {
+        List<OwnedVehicle>? found = null;
+        int foundAt = -1;
+        for (int p = End; p + 4 <= Raw.Length; p++)
+        {
+            int n = BinaryPrimitives.ReadInt32LittleEndian(Raw.AsSpan(p));
+            if (n is < 1 or > MaxVehicles) continue;
+            var list = TryReadVehicles(p);
+            if (list is null) continue;
+            if (found is not null) return; // ambiguous
+            found = list;
+            foundAt = p;
+        }
+        if (found is null) return;
+        Vehicles.AddRange(found);
+        vehicleListOffset = foundAt;
+    }
+
+    List<OwnedVehicle>? TryReadVehicles(int p)
+    {
+        try
+        {
+            var r = new Reader(Raw, p);
+            int n = r.Count(MaxVehicles);
+            var list = new List<OwnedVehicle>(n);
+            Span<float> f = stackalloc float[7];
+            for (int k = 0; k < n; k++)
+            {
+                int recordOffset = r.Pos;
+                int garage = r.I32();
+                if (garage is < 0 or > 100_000) return null;
+                int kind = r.U8();
+                string owner = r.Text();
+                string ownerName = r.Text();
+                if (owner.Length == 0 || !IdPattern.IsMatch(owner)) return null;
+                if (r.U8() > 1) return null;
+                r.Text();
+                for (int i = 0; i < 7; i++)
+                {
+                    f[i] = r.F32();
+                    if (!float.IsFinite(f[i])) return null;
+                }
+                double norm = Math.Sqrt(f[3] * f[3] + f[4] * f[4] + f[5] * f[5] + f[6] * f[6]);
+                if (Math.Abs(norm - 1) > 0.02) return null;
+                double odometer = r.F64();
+                if (!double.IsFinite(odometer) || odometer < 0) return null;
+                int m = r.U8();
+                if (m is < 1 or > MaxVehicleUpgrades) return null;
+                int offset = r.Pos;
+                byte[] levels = r.Bytes(m);
+                if (levels.Any(l => l > MaxVehicleLevel)) return null;
+                list.Add(new OwnedVehicle
+                {
+                    Garage = garage, Kind = kind, Owner = owner, OwnerName = ownerName,
+                    Odometer = odometer, Levels = levels, LevelsOffset = offset,
+                    RecordOffset = recordOffset, RecordLength = r.Pos - recordOffset,
+                });
+            }
+            return list;
+        }
+        catch (Exception e) when (e is FormatException or DecoderFallbackException)
+        {
+            return null;
+        }
+    }
+
     byte[] SerializeBlock()
     {
         using var ms = new MemoryStream();
@@ -351,7 +494,10 @@ public sealed class SessionData
             }
 
             w.Write(piles);
-            w.Write(buildings);
+            w.Write(nextObjectId); // ids of removed objects are not reused, like in the game
+            var kept = Objects.Where(o => !o.Delete).ToList();
+            w.Write(kept.Count);
+            foreach (var o in kept) w.Write(o.Record);
 
             w.Write(Hotbars.Count);
             foreach (var bar in Hotbars)
@@ -360,8 +506,13 @@ public sealed class SessionData
                 foreach (var slot in bar.Slots) w.Write(slot);
             }
 
-            w.Write(Canisters.Count);
-            foreach (var c in Canisters) { w.Write(c.Key); w.Write(c.Amount); w.Write(c.Capacity); }
+            var deletedObjects = Objects.Where(o => o.Delete).ToList();
+            var deletedHoppers = Vehicles.Where(v => v.Delete).Select(v => v.HopperKey).ToHashSet();
+            var canisters = Canisters
+                .Where(c => !deletedHoppers.Contains(c.Key) && !deletedObjects.Any(o => o.OwnsCanister(c.Key)))
+                .ToList();
+            w.Write(canisters.Count);
+            foreach (var c in canisters) { w.Write(c.Key); w.Write(c.Amount); w.Write(c.Capacity); }
 
             w.Write(conveyors);
             w.Write(rotations);
@@ -387,10 +538,35 @@ public sealed class SessionData
     public byte[] Build()
     {
         byte[] block = SerializeBlock();
-        var result = new byte[Start + block.Length + (Raw.Length - End)];
+
+        // Everything behind the block is kept, except for the vehicle levels (patched in place) and removed vehicles.
+        byte[] tail = Raw.AsSpan(End).ToArray();
+        foreach (var v in Vehicles)
+            v.Levels.CopyTo(tail, v.LevelsOffset - End);
+        var removed = Vehicles.Where(v => v.Delete).OrderBy(v => v.RecordOffset).ToList();
+        if (removed.Count > 0)
+        {
+            using var t = new MemoryStream();
+            int from = 0;
+            void CopyTo(int to) { t.Write(tail, from, to - from); from = to; }
+            CopyTo(vehicleListOffset - End);
+            Span<byte> count = stackalloc byte[4];
+            BinaryPrimitives.WriteInt32LittleEndian(count, Vehicles.Count - removed.Count);
+            t.Write(count);
+            from += 4;
+            foreach (var v in removed)
+            {
+                CopyTo(v.RecordOffset - End);
+                from += v.RecordLength;
+            }
+            CopyTo(tail.Length);
+            tail = t.ToArray();
+        }
+
+        var result = new byte[Start + block.Length + tail.Length];
         Raw.AsSpan(0, Start).CopyTo(result);
         block.CopyTo(result, Start);
-        Raw.AsSpan(End).CopyTo(result.AsSpan(Start + block.Length));
+        tail.CopyTo(result, Start + block.Length);
 
         foreach (var stat in Stats)
             BinaryPrimitives.WriteDoubleLittleEndian(result.AsSpan(stat.Offset), stat.Value);
@@ -424,6 +600,8 @@ public sealed class SessionData
         public byte U8() => Take(1)[0];
         public int I32() => BinaryPrimitives.ReadInt32LittleEndian(Take(4));
         public double F64() => BinaryPrimitives.ReadDoubleLittleEndian(Take(8));
+        public float F32() => BinaryPrimitives.ReadSingleLittleEndian(Take(4));
+        public byte[] Bytes(int n) => Take(n).ToArray();
 
         public int Count(int max)
         {

@@ -67,6 +67,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["DiscardTitle"] = ("Änderungen verwerfen", "Discard changes"),
         ["DiscardQuestion"] = ("Es gibt ungespeicherte Änderungen. Verwerfen?", "There are unsaved changes. Discard them?"),
         ["Error"] = ("Fehler", "Error"),
+        ["UnexpectedError"] = ("Unerwarteter Fehler", "Unexpected error"),
         ["Yes"] = ("Ja", "Yes"),
         ["No"] = ("Nein", "No"),
         ["Ok"] = ("OK", "OK"),
@@ -75,12 +76,13 @@ public sealed class Loc : INotifyPropertyChanged
         ["NotASaveFolder"] = ("In diesem Ordner gibt es keinen Unterordner \"MoonSessions\".", "This folder has no \"MoonSessions\" subfolder."),
         ["NoSavesFoundHint"] = ("Keine Spielstände gefunden. Über \"Spielstand-Ordner wählen\" den Ordner MoonSweepers auswählen.",
                                 "No save games found. Use \"Choose save folder\" and select the MoonSweepers folder."),
-        ["UnexpectedError"] = ("Unerwarteter Fehler", "Unexpected error"),
 
         // Tabs
         ["TabMoney"] = ("💰  Geld", "💰  Money"),
         ["TabTools"] = ("🧹  Werkzeuge", "🧹  Tools"),
         ["TabTree"] = ("🌳  Upgrade-Baum", "🌳  Upgrade tree"),
+        ["TabVehicles"] = ("🚜  Fahrzeuge", "🚜  Vehicles"),
+        ["TabWorld"] = ("🏗  Welt", "🏗  World"),
         ["TabStorage"] = ("🛢  Lager & Roboter", "🛢  Storage & robots"),
         ["TabBackups"] = ("🗂  Backups", "🗂  Backups"),
         ["TabAdvanced"] = ("⚙  Erweitert", "⚙  Advanced"),
@@ -133,6 +135,40 @@ public sealed class Loc : INotifyPropertyChanged
         ["NotBought"] = ("nicht gekauft", "not bought"),
         ["LevelN"] = ("Stufe {0}", "Level {0}"),
 
+        // Vehicles
+        ["Vehicles"] = ("Fahrzeug-Upgrades", "Vehicle upgrades"),
+        ["VehiclesHint"] = ("Jedes Fahrzeug hat seine eigenen Upgrades (im Spiel an seiner Garage). Stufe 0 = nicht eingebaut. Neue Fahrzeuge kaufst du im Spiel an einer Garage.",
+                            "Each vehicle has its own upgrades (in the game at its garage). Level 0 = not installed. New vehicles are bought in the game at a garage."),
+        ["VehiclesNone"] = ("In diesem Spielstand gibt es keine Fahrzeuge. Kauf eins im Spiel an einer Garage, speichere und lade dann neu.",
+                            "This save game has no vehicles. Buy one in the game at a garage, save, then reload here."),
+        ["VehiclesMaxAll"] = ("Alle Fahrzeuge auf Max", "All vehicles to max"),
+        ["VehicleMax"] = ("Alles auf Max", "All to max"),
+        ["VehicleOwner"] = ("gehört {0}", "owned by {0}"),
+        ["VehicleUnknown"] = ("Fahrzeug Typ {0}", "Vehicle type {0}"),
+        ["VehicleNoHopper"] = ("hat keinen Bunker", "has no hopper"),
+        ["VehicleLevel"] = ("{0} / {1}", "{0} / {1}"),
+        ["InfoVehicles"] = ("Fahrzeuge", "Vehicles"),
+        ["VehicleDelete"] = ("Fahrzeug beim Speichern entfernen", "Remove vehicle when saving"),
+        ["VehicleDeleteTip"] = ("Entfernt das Fahrzeug samt Bunker-Inhalt aus dem Spielstand. Geld gibt es dafür nicht zurück. Vorher wird ein Backup gemacht.",
+                                "Removes the vehicle and its hopper contents from the save. No money is refunded. A backup is made first."),
+
+        // World objects
+        ["ObjectsHint"] = ("Alles, was in der Welt aufgestellt ist. Markierte Objekte werden beim Speichern entfernt (vorher wird ein Backup gemacht). Typen, die noch nicht geprüft sind, lassen sich nicht entfernen.",
+                           "Everything placed in the world. Marked objects are removed when saving (a backup is made first). Types that have not been checked yet cannot be removed."),
+        ["ObjectSummary"] = ("{0} Objekte · {1} zum Entfernen markiert", "{0} objects · {1} marked for removal"),
+        ["ObjectsMarkShown"] = ("Angezeigte markieren", "Mark shown"),
+        ["ObjectsUnmarkAll"] = ("Alle Markierungen aufheben", "Unmark all"),
+        ["ObjectUnknown"] = ("Objekt Typ {0}", "Object type {0}"),
+        ["ObjectNotSupported"] = ("Entfernen noch nicht unterstützt", "Removing not supported yet"),
+        ["ObjectWillBeRemoved"] = ("wird beim Speichern entfernt", "will be removed when saving"),
+        ["ColRemove"] = ("Entfernen", "Remove"),
+        ["ColPosition"] = ("Position (x, y, z)", "Position (x, y, z)"),
+        ["ColObjectNote"] = ("Hinweis", "Note"),
+        ["InfoObjects"] = ("Objekte in der Welt", "Objects in the world"),
+        ["ConfirmRemove"] = ("Beim Speichern werden entfernt:\n{0}\n\nVorher wird ein Backup gemacht. Fortfahren?",
+                             "These will be removed when saving:\n{0}\n\nA backup is made first. Continue?"),
+        ["ConfirmRemoveTitle"] = ("Objekte entfernen", "Remove objects"),
+
         // Storage
         ["Filter"] = ("Filter", "Filter"),
         ["All"] = ("Alle", "All"),
@@ -145,7 +181,6 @@ public sealed class Loc : INotifyPropertyChanged
         ["ColFill"] = ("Füllstand", "Fill level"),
         ["StorageSummary"] = ("{0} Einträge · {1} von {2} kg belegt. Inhalt in der Tabelle per Doppelklick ändern.",
                               "{0} entries · {1} of {2} kg used. Double-click a cell in the table to change the contents."),
-
         ["StorageSummaryShort"] = ("{0} Einträge · {1} von {2} kg belegt.", "{0} entries · {1} of {2} kg used."),
 
         // Backups
@@ -200,7 +235,7 @@ public sealed class Loc : INotifyPropertyChanged
         ["ModNodeTip"] = ("Von einer Mod hinzugefügt. Die Stufe bleibt, wie sie ist, solange du sie nicht selbst änderst; die „Alle …“-Knöpfe lassen diesen Knoten aus. Die Maximalstufe legt die Mod fest.",
                           "Added by a mod. Its level stays as it is unless you change it yourself; the \"All …\" buttons skip this node. The mod sets the maximum level."),
         ["KindSilo"] = ("Silo", "Silo"),
-        ["KindGarage"] = ("Garagenlager", "Garage storage"),
+        ["KindGarage"] = ("Fahrzeug-Bunker", "Vehicle hopper"),
         ["KindDock"] = ("Roboter-Dock", "Robot dock"),
         ["KindRobot"] = ("Roboter", "Robot"),
         ["KindCatcher"] = ("Staubfänger", "Dust catcher"),

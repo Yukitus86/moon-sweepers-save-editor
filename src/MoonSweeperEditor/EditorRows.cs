@@ -119,6 +119,88 @@ public sealed class NodeRow : Row
     internal void InitLevel(int lvl) => level = savedLevel = lvl;
 }
 
+/// <summary>One owned vehicle with its upgrade levels.</summary>
+public sealed class VehicleRow : Row
+{
+    bool delete;
+
+    public VehicleRow(OwnedVehicle v)
+    {
+        Kind = v.Kind;
+        OwnerName = v.OwnerName.Replace("**", "").Trim();
+        for (int i = 0; i < v.Levels.Length; i++) Upgrades.Add(new VehicleUpgradeRow(v.Kind, i, v.Levels[i]));
+    }
+
+    public int Kind { get; }
+    public string OwnerName { get; }
+    public List<VehicleUpgradeRow> Upgrades { get; } = [];
+
+    public string Name => GameData.FindVehicleKind(Kind)?.Name ?? Loc.T("VehicleUnknown", Kind);
+    public string Subtitle => OwnerName.Length > 0 ? Loc.T("VehicleOwner", OwnerName) : "";
+    /// <summary>Remove the vehicle when saving.</summary>
+    public bool Delete { get => delete; set => Set(ref delete, value); }
+
+    public void MaxAll()
+    {
+        foreach (var u in Upgrades) u.Level = u.Max;
+    }
+}
+
+/// <summary>One object placed in the world; only kinds known to be safe can be marked for removal.</summary>
+public sealed class ObjectRow(PlacedObject o) : Row
+{
+    bool delete;
+
+    public int Id { get; } = o.Id;
+    public int Kind { get; } = o.Kind;
+    public string Name => GameData.FindObjectKind(Kind)?.Name ?? Loc.T("ObjectUnknown", Kind);
+    public string Position { get; } = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{o.X:0.0}, {o.Y:0.0}, {o.Z:0.0}");
+    public bool CanDelete => GameData.FindObjectKind(Kind)?.CanDelete == true;
+    public string Note => CanDelete ? (delete ? Loc.T("ObjectWillBeRemoved") : "") : Loc.T("ObjectNotSupported");
+    public bool Delete
+    {
+        get => delete;
+        set { if (Set(ref delete, value && CanDelete)) Raise(nameof(Note)); }
+    }
+}
+
+/// <summary>World filter entry; Kind null means all.</summary>
+public sealed record ObjectKindChoice(int? Kind)
+{
+    public string Name => Kind is not { } k ? Loc.T("All") : GameData.FindObjectKind(k)?.Name ?? Loc.T("ObjectUnknown", k);
+    public override string ToString() => Name;
+}
+
+public sealed class VehicleUpgradeRow : Row
+{
+    readonly int index, savedLevel;
+    int level;
+
+    public VehicleUpgradeRow(int kind, int index, int saved)
+    {
+        this.index = index;
+        // Unknown upgrades (a later game version with more than 7) can't go higher than the save has them;
+        // a saved level above the known maximum is taken as the maximum.
+        Max = Math.Max(saved, index < GameData.VehicleUpgrades.Count ? GameData.VehicleUpgradeMax(kind, index) : 0);
+        level = savedLevel = saved;
+    }
+
+    public int Max { get; }
+    public bool Available => Max > 0;
+    public string Name => index < GameData.VehicleUpgrades.Count ? GameData.VehicleUpgrades[index].Name : $"#{index + 1}";
+    public string Note => Available ? "" : Loc.T("VehicleNoHopper");
+
+    public int Level
+    {
+        get => level;
+        set { if (Set(ref level, Math.Clamp(value, 0, Max))) Raise(nameof(LevelText)); }
+    }
+    public string LevelText => Available ? Loc.T("VehicleLevel", level, Max) : "–";
+
+    /// <summary>True once the user picked another level; untouched upgrades stay as saved.</summary>
+    public bool LevelChanged => level != savedLevel;
+}
+
 public sealed class CanisterRow(Canister c) : Row
 {
     double amount = c.Amount;

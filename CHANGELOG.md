@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.2.0
+
+Vehicle upgrades, removing vehicles and objects placed in the world.
+
+- New **Vehicles** tab: every vehicle you own (push sweeper, ride-on sweeper, crew transport, lunar sweeper, mega vacuum rover) with its own 7 upgrades: Tuned Motors, Big Hopper, Turbo Kit, Cruise Control, Suction Control, Quick Release and Floodlights. Set each level with − / +, or "All to max" per vehicle or for all vehicles. Upgrades a vehicle doesn't have (the crew transport has no hopper) are greyed out.
+- Only the upgrade levels are changed; position, odometer and everything else of the vehicle stays as it is. Vehicles themselves are still bought in the game.
+- Vehicles can be removed: tick "Remove vehicle when saving" on its card. The vehicle and its hopper contents are taken out of the save (no refund).
+- New **World** tab: everything placed in the world (J.O.O.N.A.S., robot vacuums, packagers, solar panels, presses, …) with type and position. Mark objects and they are removed when saving; the editor asks before it saves and makes a backup first. For now J.O.O.N.A.S., robot vacuums Mk I/II and packagers can be removed, together with their storage and robot position (`robot_poses.moon`, which is now also backed up and restored). Other types are listed but locked until their save data is fully known.
+- The storage type "Garage storage" is now called "Vehicle hopper" (that's what it is).
+- Tested in the game on Windows 11 (vehicle levels and removed J.O.O.N.A.S. load correctly).
+- Linux build: same changes; passes the automated UI test but is not tested on a real Linux system yet. Reports are welcome through the "Linux test report" issue form or the Posts tab on Nexus.
+
 ## 2.1.0
 
 Saves from modded games, the Mars Sweepers mod, and belts with bends.

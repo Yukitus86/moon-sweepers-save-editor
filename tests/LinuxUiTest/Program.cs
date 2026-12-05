@@ -71,13 +71,44 @@ var node = (NodeRow)firstNode.DataContext!;
 int oldLevel = node.Level;
 Click(All<Button>(firstNode).Last());
 
-// Storage: robot/2 contents = 10.
+// Vehicles: "−" on the first upgrade of the first vehicle.
 tabs.SelectedIndex = 3; Pump();
+var vehicleCard = All<ContentPresenter>(Named<ItemsControl>("VehicleItems")).FirstOrDefault(p => p.DataContext is VehicleRow);
+int vehicleLevel = -1;
+if (vehicleCard is not null)
+{
+    var firstUpgrade = ((VehicleRow)vehicleCard.DataContext!).Upgrades[0];
+    var upgradeRow = All<ContentPresenter>(vehicleCard).First(p => p.DataContext == firstUpgrade);
+    Click(All<Button>(upgradeRow).First(b => (string?)b.Tag == "-1"));
+    vehicleLevel = firstUpgrade.Level;
+}
+
+// World: tick the first removable object.
+tabs.SelectedIndex = 4; Pump();
+var objectItem = All<ListBoxItem>(Named<ListBox>("ObjectItems")).FirstOrDefault(i => i.DataContext is ObjectRow { CanDelete: true });
+int removedId = -1;
+if (objectItem is not null)
+{
+    All<CheckBox>(objectItem).First().IsChecked = true; Pump();
+    removedId = ((ObjectRow)objectItem.DataContext!).Id;
+    Check(((ObjectRow)objectItem.DataContext!).Delete, $"object {removedId} marked for removal");
+}
+
+// Storage: robot/2 contents = 10.
+tabs.SelectedIndex = 5; Pump();
 var canisterRow = All<ListBoxItem>(Named<ListBox>("CanisterItems")).First(i => i.DataContext is CanisterRow { Key: "robot/2" });
 var amountBox = All<TextBox>(canisterRow).First();
 amountBox.Focus(); amountBox.Text = "10"; save.Focus(); Pump();
 
 Click(save);
+if (removedId >= 0)
+{
+    // Saving asks before removing anything.
+    var ask = window.OwnedWindows.FirstOrDefault();
+    Check(ask is not null, "removal is confirmed before saving");
+    if (ask is not null) Click(All<Button>(ask).First(b => (string?)b.Content == Text.Of("Yes")));
+    Pump();
+}
 Check(!discard.IsEnabled, "saved without error (" + Named<TextBlock>("StatusText").Text + ")");
 
 var after = SessionData.Parse(MoonContainer.ReadRaw(slot.SessionPath!));
@@ -89,8 +120,15 @@ Check(after.Hotbars.First(h => h.Owner == "local").Slots[1] == "toothbrush", "ho
 int expected = Math.Min(oldLevel + 1, GameData.MaxTreeLevel);
 Check(after.Trees.First(t => t.Owner == "local").Nodes.First(n => n.Id == node.Id).Level == expected, $"{node.Id} level {expected}");
 Check(after.Canisters.First(c => c.Key == "robot/2").Amount == Math.Min(10, after.Canisters.First(c => c.Key == "robot/2").Capacity), "robot/2 = 10 kg");
+var removed = before.Objects.FirstOrDefault(o => o.Id == removedId);
 Check(after.Canisters.Where(c => c.Key != "robot/2").Select(c => c.Amount)
-           .SequenceEqual(before.Canisters.Where(c => c.Key != "robot/2").Select(c => c.Amount)), "other storage unchanged");
+           .SequenceEqual(before.Canisters.Where(c => c.Key != "robot/2" && removed?.OwnsCanister(c.Key) != true).Select(c => c.Amount)), "other storage unchanged");
+if (vehicleLevel >= 0) Check(after.Vehicles[0].Levels[0] == vehicleLevel, $"vehicle upgrade level {vehicleLevel} on disk");
+if (removedId >= 0)
+{
+    Check(after.Objects.All(o => o.Id != removedId), $"object {removedId} removed on disk");
+    Check(after.Objects.Count == before.Objects.Count - 1, "only that object removed");
+}
 // Entries added by mods: listed with the MOD tag and written back unchanged.
 var modNodes = before.Trees.SelectMany(t => t.Nodes).Where(n => !GameData.IsGameNode(n.Id)).Select(n => (n.Id, n.Level)).ToList();
 if (modNodes.Count > 0)

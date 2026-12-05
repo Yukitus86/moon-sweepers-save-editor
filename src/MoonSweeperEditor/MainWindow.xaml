@@ -372,6 +372,118 @@
                     </DockPanel>
                 </TabItem>
 
+                <!-- ===== Vehicles ===== -->
+                <TabItem Header="{l:T TabVehicles}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,12">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" x:Name="VehiclesMaxAllButton" Style="{StaticResource SmallButton}"
+                                        Content="{l:T VehiclesMaxAll}" Click="VehiclesMaxAll_Click" />
+                                <TextBlock Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,16,0" TextWrapping="Wrap"
+                                           Text="{l:T VehiclesHint}" />
+                            </DockPanel>
+                        </Border>
+                        <TextBlock x:Name="VehiclesNone" DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="4,0,0,0" Visibility="Collapsed"
+                                   Text="{l:T VehiclesNone}" TextWrapping="Wrap" />
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="VehicleItems">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource Card}" Padding="14,12" Margin="0,0,12,12" Width="360">
+                                            <StackPanel>
+                                                <DockPanel Margin="0,0,0,8">
+                                                    <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Content="{l:T VehicleMax}"
+                                                            Click="VehicleMax_Click" VerticalAlignment="Center" />
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Hint}" FontSize="11" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                                <ItemsControl ItemsSource="{Binding Upgrades}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,5">
+                                                                <DockPanel>
+                                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                                                                                IsEnabled="{Binding Available}">
+                                                                        <Button Style="{StaticResource StepButton}" Content="−" Tag="-1" Click="VehicleStep_Click" />
+                                                                        <TextBlock Text="{Binding LevelText}" Width="50" TextAlignment="Center" VerticalAlignment="Center"
+                                                                                   FontSize="14" FontWeight="Bold" Foreground="{StaticResource Gold}" />
+                                                                        <Button Style="{StaticResource StepButton}" Content="+" Tag="+1" Click="VehicleStep_Click" />
+                                                                    </StackPanel>
+                                                                    <StackPanel VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding Name}" />
+                                                                        <TextBlock Text="{Binding Note}" FontSize="11">
+                                                                            <TextBlock.Style>
+                                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                                                                    <Style.Triggers>
+                                                                                        <Trigger Property="Text" Value="">
+                                                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                                                        </Trigger>
+                                                                                    </Style.Triggers>
+                                                                                </Style>
+                                                                            </TextBlock.Style>
+                                                                        </TextBlock>
+                                                                    </StackPanel>
+                                                                </DockPanel>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+                                                    <CheckBox IsChecked="{Binding Delete}" Foreground="{StaticResource Bad}"
+                                                              Content="{l:T VehicleDelete}" ToolTip="{l:T VehicleDeleteTip}" />
+                                                </Border>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </TabItem>
+
+                <!-- ===== World objects ===== -->
+                <TabItem Header="{l:T TabWorld}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,12">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{l:T Filter}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <ComboBox x:Name="ObjectFilter" Width="190" Margin="0,0,16,0" SelectionChanged="ObjectFilter_SelectionChanged" />
+                                    <Button Style="{StaticResource SmallButton}" Content="{l:T ObjectsMarkShown}" Tag="mark" Click="ObjectBulk_Click" Margin="0,0,8,0" />
+                                    <Button Style="{StaticResource SmallButton}" Content="{l:T ObjectsUnmarkAll}" Tag="unmark" Click="ObjectBulk_Click" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Style="{StaticResource Hint}" TextWrapping="Wrap" Text="{l:T ObjectsHint}" />
+                                    <TextBlock x:Name="ObjectSummary" Style="{StaticResource Hint}" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <DataGrid x:Name="ObjectGrid">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="{l:T ColRemove}" Width="90">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding Delete, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanDelete}"
+                                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="{l:T ColType}" Binding="{Binding Name}" IsReadOnly="True" Width="200" />
+                                <DataGridTextColumn Header="ID" Binding="{Binding Id}" IsReadOnly="True" Width="80" />
+                                <DataGridTextColumn Header="{l:T ColPosition}" Binding="{Binding Position}" IsReadOnly="True" Width="240" />
+                                <DataGridTextColumn Header="{l:T ColObjectNote}" Binding="{Binding Note}" IsReadOnly="True" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </TabItem>
+
                 <!-- ===== Storage ===== -->
                 <TabItem Header="{l:T TabStorage}">
                     <DockPanel>

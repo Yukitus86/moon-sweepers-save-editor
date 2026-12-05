@@ -341,6 +341,124 @@
                     </DockPanel>
                 </TabItem>
 
+                <!-- ===== Vehicles ===== -->
+                <TabItem Header="{l:T TabVehicles}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Classes="card" Padding="14,10" Margin="0,0,0,12">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" x:Name="VehiclesMaxAllButton" Classes="small"
+                                        Content="{l:T VehiclesMaxAll}" Click="VehiclesMaxAll_Click" VerticalAlignment="Center" />
+                                <TextBlock Classes="hint" VerticalAlignment="Center" Margin="0,0,16,0" Text="{l:T VehiclesHint}" />
+                            </DockPanel>
+                        </Border>
+                        <TextBlock x:Name="VehiclesNone" DockPanel.Dock="Top" Classes="hint" Margin="4,0,0,0" IsVisible="False"
+                                   Text="{l:T VehiclesNone}" />
+                        <ScrollViewer VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="VehicleItems">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Classes="card" Padding="14,12" Margin="0,0,12,12" Width="360">
+                                            <StackPanel>
+                                                <DockPanel Margin="0,0,0,8">
+                                                    <Button DockPanel.Dock="Right" Classes="small" Content="{l:T VehicleMax}"
+                                                            Click="VehicleMax_Click" VerticalAlignment="Center" />
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding Subtitle}" Classes="hint" FontSize="11" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                                <ItemsControl ItemsSource="{Binding Upgrades}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,5">
+                                                                <DockPanel>
+                                                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center"
+                                                                                IsEnabled="{Binding Available}">
+                                                                        <Button Classes="step" Content="−" Tag="-1" Click="VehicleStep_Click" />
+                                                                        <TextBlock Text="{Binding LevelText}" Width="50" TextAlignment="Center" VerticalAlignment="Center"
+                                                                                   FontSize="14" FontWeight="Bold" Foreground="{StaticResource Gold}" />
+                                                                        <Button Classes="step" Content="+" Tag="+1" Click="VehicleStep_Click" />
+                                                                    </StackPanel>
+                                                                    <StackPanel VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding Name}" />
+                                                                        <TextBlock Text="{Binding Note}" Classes="hint" FontSize="11"
+                                                                                   IsVisible="{Binding !Available}" />
+                                                                    </StackPanel>
+                                                                </DockPanel>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+                                                    <CheckBox IsChecked="{Binding Delete}" Foreground="{StaticResource Bad}"
+                                                              Content="{l:T VehicleDelete}" ToolTip.Tip="{l:T VehicleDeleteTip}" />
+                                                </Border>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </TabItem>
+
+                <!-- ===== World objects ===== -->
+                <TabItem Header="{l:T TabWorld}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Classes="card" Padding="14,10" Margin="0,0,0,12">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{l:T Filter}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <ComboBox x:Name="ObjectFilter" Width="190" Margin="0,0,16,0" SelectionChanged="ObjectFilter_SelectionChanged">
+                                        <ComboBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Name}" />
+                                            </DataTemplate>
+                                        </ComboBox.ItemTemplate>
+                                    </ComboBox>
+                                    <Button Classes="small" Content="{l:T ObjectsMarkShown}" Tag="mark" Click="ObjectBulk_Click" Margin="0,0,8,0" />
+                                    <Button Classes="small" Content="{l:T ObjectsUnmarkAll}" Tag="unmark" Click="ObjectBulk_Click" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock Classes="hint" Text="{l:T ObjectsHint}" />
+                                    <TextBlock x:Name="ObjectSummary" Classes="hint" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <Border Classes="card" Padding="14,10">
+                            <DockPanel>
+                                <Grid DockPanel.Dock="Top" ColumnDefinitions="90,200,80,240,*" Margin="0,0,14,8">
+                                    <TextBlock Classes="col" Text="{l:T ColRemove}" />
+                                    <TextBlock Classes="col" Grid.Column="1" Text="{l:T ColType}" />
+                                    <TextBlock Classes="col" Grid.Column="2" Text="ID" />
+                                    <TextBlock Classes="col" Grid.Column="3" Text="{l:T ColPosition}" />
+                                    <TextBlock Classes="col" Grid.Column="4" Text="{l:T ColObjectNote}" />
+                                </Grid>
+                                <ListBox x:Name="ObjectItems" Classes="plain">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="0,3">
+                                                <Grid ColumnDefinitions="90,200,80,240,*" Margin="0,0,14,0">
+                                                    <CheckBox IsChecked="{Binding Delete}" IsEnabled="{Binding CanDelete}" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" FontWeight="SemiBold" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding Id}" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="3" Text="{Binding Position}" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="4" Text="{Binding Note}" Classes="hint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+                    </DockPanel>
+                </TabItem>
+
                 <!-- ===== Storage ===== -->
                 <TabItem Header="{l:T TabStorage}">
                     <DockPanel>
